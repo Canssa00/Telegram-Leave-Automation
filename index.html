@@ -8,7 +8,7 @@
 <style>
 :root{
 --bg:#08111f;
---card:#111827;
+--card:rgba(17,24,39,.92);
 --card2:#0f172a;
 --text:#f1f5f9;
 --muted:#94a3b8;
@@ -19,12 +19,11 @@
 }
 
 *{
-margin:0;
-padding:0;
 box-sizing:border-box;
 }
 
 body{
+margin:0;
 font-family:Arial,sans-serif;
 background:linear-gradient(135deg,#020617,#0f172a);
 color:var(--text);
@@ -39,7 +38,7 @@ gap:20px;
 }
 
 .card{
-background:rgba(17,24,39,.9);
+background:var(--card);
 backdrop-filter:blur(10px);
 border:1px solid var(--border);
 border-radius:20px;
@@ -48,6 +47,10 @@ padding:20px;
 
 h1{
 font-size:32px;
+margin-bottom:10px;
+}
+
+h2{
 margin-bottom:10px;
 }
 
@@ -134,7 +137,7 @@ border:1px solid var(--border);
 
 .status-grid{
 display:grid;
-grid-template-columns:1fr 1fr;
+grid-template-columns:repeat(2,1fr);
 gap:12px;
 margin-top:10px;
 }
@@ -154,6 +157,7 @@ margin-bottom:6px;
 
 .stat h2{
 font-size:24px;
+margin:0;
 }
 
 .logs{
@@ -173,6 +177,7 @@ max-height:300px;
 overflow:auto;
 border:1px solid var(--border);
 border-radius:14px;
+background:rgba(2,6,23,.42);
 }
 
 .result-item{
@@ -189,6 +194,39 @@ font-size:12px;
 color:var(--muted);
 margin-top:4px;
 }
+
+.note{
+color:var(--muted);
+line-height:1.6;
+font-size:13px;
+}
+
+.pill{
+display:inline-flex;
+align-items:center;
+gap:8px;
+padding:8px 12px;
+border-radius:999px;
+background:rgba(255,255,255,.04);
+margin-top:8px;
+color:var(--muted);
+font-size:13px;
+}
+
+.dot{
+width:10px;
+height:10px;
+border-radius:50%;
+background:#f59e0b;
+}
+
+.dot.ok{
+background:var(--success);
+}
+
+.dot.err{
+background:var(--danger);
+}
 </style>
 </head>
 
@@ -198,9 +236,16 @@ margin-top:4px;
 
 <div class="card">
 <h1>Telegram Leave All</h1>
+
 <p>
 Keluar otomatis dari semua grup dan channel Telegram langsung dari browser.
 </p>
+
+<div class="pill">
+<span class="dot" id="stateDot"></span>
+<span id="stateText">Siap</span>
+</div>
+
 </div>
 
 <div class="grid">
@@ -215,7 +260,7 @@ Keluar otomatis dari semua grup dan channel Telegram langsung dari browser.
 </div>
 
 <div class="input-group">
-<label>API HASH</label>
+<label>API Hash</label>
 <input type="text" id="apiHash">
 </div>
 
@@ -293,19 +338,12 @@ Keluar otomatis dari semua grup dan channel Telegram langsung dari browser.
 
 <script type="module">
 
-import { Buffer } from "https://esm.sh/buffer@6.0.3";
-window.Buffer = Buffer;
-
-import process from "https://esm.sh/process@0.11.10";
-window.process = process;
-
-import { TelegramClient, Api } from "https://esm.sh/telegram@2.26.22?bundle";
-import { StringSession } from "https://esm.sh/telegram@2.26.22/sessions?bundle";
-
 const STORAGE_KEY = "telegram_session";
 
 let client = null;
 let stop = false;
+let TelegramClient = null;
+let Telegram = null;
 
 const logs = document.getElementById("logs");
 const results = document.getElementById("results");
@@ -315,50 +353,117 @@ const targetEl = document.getElementById("target");
 const successEl = document.getElementById("success");
 const failedEl = document.getElementById("failed");
 
+const stateText = document.getElementById("stateText");
+const stateDot = document.getElementById("stateDot");
+
+function setState(text,kind="warn"){
+
+stateText.textContent = text;
+
+stateDot.className =
+"dot" +
+(kind === "ok"
+? " ok"
+: kind === "err"
+? " err"
+: "");
+
+}
+
 function log(text){
-const time = new Date().toLocaleTimeString();
+
+const time = new Date()
+.toLocaleTimeString("id-ID",{hour12:false});
+
 logs.textContent += `\n[${time}] ${text}`;
+
 logs.scrollTop = logs.scrollHeight;
+
 }
 
 function addResult(name,type,status){
+
 const div = document.createElement("div");
+
 div.className = "result-item";
+
 div.innerHTML = `
-<b>${name}</b>
-<div class="small">${type} • ${status}</div>
+<b>${escapeHtml(name)}</b>
+<div class="small">${type} • ${escapeHtml(status)}</div>
 `;
+
 results.appendChild(div);
+
 results.scrollTop = results.scrollHeight;
+
+}
+
+function escapeHtml(value){
+
+return String(value)
+.replaceAll("&","&amp;")
+.replaceAll("<","&lt;")
+.replaceAll(">","&gt;")
+.replaceAll('"',"&quot;")
+.replaceAll("'","&#039;");
+
 }
 
 function saveSession(str){
+
 localStorage.setItem(STORAGE_KEY,str);
+
 }
 
 function getSession(){
+
 return localStorage.getItem(STORAGE_KEY) || "";
+
 }
 
 function keywords(){
+
 return document.getElementById("keywords")
 .value
 .split("\n")
 .map(v=>v.trim().toLowerCase())
 .filter(Boolean);
+
+}
+
+async function loadGramJs(){
+
+if(TelegramClient && Telegram) return;
+
+const mod = await import(
+"https://esm.sh/telegram@2.26.22?bundle&target=es2020"
+);
+
+Telegram = mod;
+TelegramClient = mod.TelegramClient;
+
 }
 
 function createClient(){
 
-const apiId = Number(document.getElementById("apiId").value);
-const apiHash = document.getElementById("apiHash").value.trim();
+const apiId =
+Number(document.getElementById("apiId").value);
+
+const apiHash =
+document.getElementById("apiHash").value.trim();
 
 if(!apiId || !apiHash){
 throw new Error("API ID dan HASH wajib diisi");
 }
 
+const StringSession =
+Telegram.sessions.StringSession;
+
+const session =
+new StringSession(getSession());
+
 return new TelegramClient(
-new StringSession(getSession()),
+session,
 apiId,
 apiHash,
 {
@@ -372,20 +477,29 @@ async function login(){
 
 try{
 
+await loadGramJs();
+
 client = createClient();
 
 conn.textContent = "Menghubungkan";
 
+setState("Login berjalan...","warn");
+
+log("Menghubungkan ke Telegram...");
+
 await client.start({
 
-phoneNumber: async()=>document.getElementById("phone").value.trim(),
+phoneNumber: async()=>
+document.getElementById("phone").value.trim(),
 
-phoneCode: async()=>document.getElementById("code").value.trim(),
+phoneCode: async()=>
+document.getElementById("code").value.trim(),
 
-password: async()=>document.getElementById("password").value,
+password: async()=>
+document.getElementById("password").value,
 
 onError:(err)=>{
-log("ERROR LOGIN: "+err);
+log("ERROR LOGIN: " + err);
 }
 
 });
@@ -394,13 +508,17 @@ saveSession(client.session.save());
 
 conn.textContent = "Terhubung";
 
+setState("Login berhasil","ok");
+
 log("Login berhasil");
 
 }catch(err){
 
 conn.textContent = "Gagal";
 
-log("Login gagal: "+err);
+setState("Gagal","err");
+
+log("Login gagal: " + err);
 
 }
 
@@ -410,6 +528,8 @@ async function startLeave(){
 
 try{
 
+await loadGramJs();
+
 stop = false;
 
 results.innerHTML = "";
@@ -418,15 +538,24 @@ successEl.textContent = "0";
 failedEl.textContent = "0";
 
 if(!client){
+
 client = createClient();
+
 await client.connect();
+
 }
 
-const authorized = await client.checkAuthorization();
+const authorized =
+await client.checkAuthorization();
 
 if(!authorized){
+
 log("Belum login");
+
+setState("Belum login","warn");
+
 return;
+
 }
 
 const me = await client.getMe();
@@ -437,11 +566,14 @@ const keys = keywords();
 
 const targets = dialogs.filter(d=>{
 
-if(!(d.isGroup || d.isChannel)) return false;
+if(!(d.isGroup || d.isChannel))
+return false;
 
-if(keys.length === 0) return true;
+if(keys.length === 0)
+return true;
 
-const title = String(d.title || "").toLowerCase();
+const title =
+String(d.title || "").toLowerCase();
 
 return keys.some(k=>title.includes(k));
 
@@ -451,26 +583,36 @@ targetEl.textContent = targets.length;
 
 log(`Target ditemukan: ${targets.length}`);
 
+setState("Memproses...","warn");
+
 let success = 0;
 let failed = 0;
 
 for(const d of targets){
 
 if(stop){
+
 log("Dihentikan");
+
+setState("Dihentikan","warn");
+
 break;
+
 }
 
-const title = d.title || d.name || "Unknown";
+const title =
+d.title || d.name || "Unknown";
 
 try{
 
 if(d.isChannel){
 
 await client.invoke(
-new Api.channels.LeaveChannel({
+
+new Telegram.Api.channels.LeaveChannel({
 channel:d.entity
 })
+
 );
 
 addResult(title,"CHANNEL","KELUAR");
@@ -478,11 +620,13 @@ addResult(title,"CHANNEL","KELUAR");
 }else{
 
 await client.invoke(
-new Api.messages.DeleteChatUser({
+
+new Telegram.Api.messages.DeleteChatUser({
 chatId:BigInt(String(d.entity.id)),
 userId:me,
 revokeHistory:true
 })
+
 );
 
 addResult(title,"GROUP","KELUAR");
@@ -501,7 +645,11 @@ failed++;
 
 failedEl.textContent = failed;
 
-addResult(title,"ERROR",String(err));
+addResult(
+title,
+d.isChannel ? "CHANNEL" : "GROUP",
+"GAGAL: " + String(err)
+);
 
 log(`Gagal: ${title}`);
 
@@ -509,43 +657,65 @@ log(`Gagal: ${title}`);
 
 }
 
+setState("Selesai","ok");
+
 log("Selesai");
 
 }catch(err){
 
-log("ERROR: "+err);
+setState("Error","err");
+
+log("ERROR: " + err);
 
 }
 
 }
 
-document.getElementById("loginBtn")
+document
+.getElementById("loginBtn")
 .addEventListener("click",login);
 
-document.getElementById("startBtn")
+document
+.getElementById("startBtn")
 .addEventListener("click",startLeave);
 
-document.getElementById("stopBtn")
+document
+.getElementById("stopBtn")
 .addEventListener("click",()=>{
+
 stop = true;
+
+setState("Stop diminta","warn");
+
+log("Stop diminta");
+
 });
 
-document.getElementById("clearBtn")
+document
+.getElementById("clearBtn")
 .addEventListener("click",()=>{
 
 localStorage.removeItem(STORAGE_KEY);
 
-log("Session dihapus");
+client = null;
 
 conn.textContent = "Belum";
+
+setState("Siap","warn");
+
+log("Session dihapus");
 
 });
 
 if(getSession()){
+
 conn.textContent = "Session Ada";
+
+setState("Siap","ok");
+
 }
 
 </script>
 
 </body>
-</html>
+  </html>
