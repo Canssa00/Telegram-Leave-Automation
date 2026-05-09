@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Leave All</title>
+
+<style>
+:root{
+--bg:#08111f;
+--card:#111827;
+--card2:#0f172a;
+--text:#f1f5f9;
+--muted:#94a3b8;
+--primary:#4f46e5;
+--danger:#dc2626;
+--success:#16a34a;
+--border:rgba(255,255,255,.08);
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+font-family:Arial,sans-serif;
+background:linear-gradient(135deg,#020617,#0f172a);
+color:var(--text);
+padding:20px;
+}
+
+.container{
+max-width:1100px;
+margin:auto;
+display:grid;
+gap:20px;
+}
+
+.card{
+background:rgba(17,24,39,.9);
+backdrop-filter:blur(10px);
+border:1px solid var(--border);
+border-radius:20px;
+padding:20px;
+}
+
+h1{
+font-size:32px;
+margin-bottom:10px;
+}
+
+p{
+color:var(--muted);
+line-height:1.6;
+}
+
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:15px;
+}
+
+@media(max-width:800px){
+.grid{
+grid-template-columns:1fr;
+}
+}
+
+.input-group{
+display:flex;
+flex-direction:column;
+gap:8px;
+}
+
+label{
+font-size:14px;
+color:var(--muted);
+}
+
+input,textarea{
+background:var(--card2);
+border:1px solid var(--border);
+padding:14px;
+border-radius:14px;
+color:white;
+outline:none;
+width:100%;
+}
+
+textarea{
+min-height:100px;
+resize:vertical;
+}
+
+button{
+border:none;
+padding:14px 18px;
+border-radius:14px;
+font-weight:bold;
+cursor:pointer;
+color:white;
+transition:.2s;
+}
+
+button:hover{
+transform:translateY(-2px);
+}
+
+.btns{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+margin-top:15px;
+}
+
+.primary{
+background:var(--primary);
+}
+
+.danger{
+background:var(--danger);
+}
+
+.success{
+background:var(--success);
+}
+
+.ghost{
+background:transparent;
+border:1px solid var(--border);
+}
+
+.status-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+margin-top:10px;
+}
+
+.stat{
+background:var(--card2);
+padding:15px;
+border-radius:14px;
+border:1px solid var(--border);
+}
+
+.stat small{
+display:block;
+color:var(--muted);
+margin-bottom:6px;
+}
+
+.stat h2{
+font-size:24px;
+}
+
+.logs{
+background:#020617;
+border:1px solid var(--border);
+padding:15px;
+border-radius:14px;
+max-height:350px;
+overflow:auto;
+white-space:pre-wrap;
+line-height:1.5;
+}
+
+.result{
+margin-top:15px;
+max-height:300px;
+overflow:auto;
+border:1px solid var(--border);
+border-radius:14px;
+}
+
+.result-item{
+padding:12px;
+border-bottom:1px solid var(--border);
+}
+
+.result-item:last-child{
+border-bottom:none;
+}
+
+.small{
+font-size:12px;
+color:var(--muted);
+margin-top:4px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="card">
+<h1>Telegram Leave All</h1>
+<p>
+Keluar otomatis dari semua grup dan channel Telegram langsung dari browser.
+</p>
+</div>
+
+<div class="grid">
+
+<div class="card">
+
+<div class="grid">
+
+<div class="input-group">
+<label>API ID</label>
+<input type="number" id="apiId" placeholder="123456">
+</div>
+
+<div class="input-group">
+<label>API HASH</label>
+<input type="text" id="apiHash">
+</div>
+
+<div class="input-group">
+<label>Nomor Telegram</label>
+<input type="text" id="phone" placeholder="+62xxxx">
+</div>
+
+<div class="input-group">
+<label>Kode OTP</label>
+<input type="text" id="code">
+</div>
+
+</div>
+
+<div class="input-group" style="margin-top:15px;">
+<label>Password 2FA</label>
+<input type="password" id="password">
+</div>
+
+<div class="input-group" style="margin-top:15px;">
+<label>Filter Kata Kunci (Opsional)</label>
+<textarea id="keywords" placeholder="1 kata per baris"></textarea>
+</div>
+
+<div class="btns">
+<button class="primary" id="loginBtn">Login</button>
+<button class="success" id="startBtn">Mulai</button>
+<button class="danger" id="stopBtn">Stop</button>
+<button class="ghost" id="clearBtn">Hapus Session</button>
+</div>
+
+</div>
+
+<div class="card">
+
+<h2>Status</h2>
+
+<div class="status-grid">
+
+<div class="stat">
+<small>Koneksi</small>
+<h2 id="conn">Belum</h2>
+</div>
+
+<div class="stat">
+<small>Target</small>
+<h2 id="target">0</h2>
+</div>
+
+<div class="stat">
+<small>Sukses</small>
+<h2 id="success">0</h2>
+</div>
+
+<div class="stat">
+<small>Gagal</small>
+<h2 id="failed">0</h2>
+</div>
+
+</div>
+
+<div class="result" id="results"></div>
+
+</div>
+
+</div>
+
+<div class="card">
+<h2>Logs</h2>
+<div class="logs" id="logs">Menunggu...</div>
+</div>
+
+</div>
+
+<script type="module">
+
+import { Buffer } from "https://esm.sh/buffer@6.0.3";
+window.Buffer = Buffer;
+
+import process from "https://esm.sh/process@0.11.10";
+window.process = process;
+
+import { TelegramClient, Api } from "https://esm.sh/telegram@2.26.22?bundle";
+import { StringSession } from "https://esm.sh/telegram@2.26.22/sessions?bundle";
+
+const STORAGE_KEY = "telegram_session";
+
+let client = null;
+let stop = false;
+
+const logs = document.getElementById("logs");
+const results = document.getElementById("results");
+
+const conn = document.getElementById("conn");
+const targetEl = document.getElementById("target");
+const successEl = document.getElementById("success");
+const failedEl = document.getElementById("failed");
+
+function log(text){
+const time = new Date().toLocaleTimeString();
+logs.textContent += `\n[${time}] ${text}`;
+logs.scrollTop = logs.scrollHeight;
+}
+
+function addResult(name,type,status){
+const div = document.createElement("div");
+div.className = "result-item";
+div.innerHTML = `
+<b>${name}</b>
+<div class="small">${type} • ${status}</div>
+`;
+results.appendChild(div);
+results.scrollTop = results.scrollHeight;
+}
+
+function saveSession(str){
+localStorage.setItem(STORAGE_KEY,str);
+}
+
+function getSession(){
+return localStorage.getItem(STORAGE_KEY) || "";
+}
+
+function keywords(){
+return document.getElementById("keywords")
+.value
+.split("\n")
+.map(v=>v.trim().toLowerCase())
+.filter(Boolean);
+}
+
+function createClient(){
+
+const apiId = Number(document.getElementById("apiId").value);
+const apiHash = document.getElementById("apiHash").value.trim();
+
+if(!apiId || !apiHash){
+throw new Error("API ID dan HASH wajib diisi");
+}
+
+return new TelegramClient(
+new StringSession(getSession()),
+apiId,
+apiHash,
+{
+connectionRetries:5
+}
+);
+
+}
+
+async function login(){
+
+try{
+
+client = createClient();
+
+conn.textContent = "Menghubungkan";
+
+await client.start({
+
+phoneNumber: async()=>document.getElementById("phone").value.trim(),
+
+phoneCode: async()=>document.getElementById("code").value.trim(),
+
+password: async()=>document.getElementById("password").value,
+
+onError:(err)=>{
+log("ERROR LOGIN: "+err);
+}
+
+});
+
+saveSession(client.session.save());
+
+conn.textContent = "Terhubung";
+
+log("Login berhasil");
+
+}catch(err){
+
+conn.textContent = "Gagal";
+
+log("Login gagal: "+err);
+
+}
+
+}
+
+async function startLeave(){
+
+try{
+
+stop = false;
+
+results.innerHTML = "";
+
+successEl.textContent = "0";
+failedEl.textContent = "0";
+
+if(!client){
+client = createClient();
+await client.connect();
+}
+
+const authorized = await client.checkAuthorization();
+
+if(!authorized){
+log("Belum login");
+return;
+}
+
+const me = await client.getMe();
+
+const dialogs = await client.getDialogs();
+
+const keys = keywords();
+
+const targets = dialogs.filter(d=>{
+
+if(!(d.isGroup || d.isChannel)) return false;
+
+if(keys.length === 0) return true;
+
+const title = String(d.title || "").toLowerCase();
+
+return keys.some(k=>title.includes(k));
+
+});
+
+targetEl.textContent = targets.length;
+
+log(`Target ditemukan: ${targets.length}`);
+
+let success = 0;
+let failed = 0;
+
+for(const d of targets){
+
+if(stop){
+log("Dihentikan");
+break;
+}
+
+const title = d.title || d.name || "Unknown";
+
+try{
+
+if(d.isChannel){
+
+await client.invoke(
+new Api.channels.LeaveChannel({
+channel:d.entity
+})
+);
+
+addResult(title,"CHANNEL","KELUAR");
+
+}else{
+
+await client.invoke(
+new Api.messages.DeleteChatUser({
+chatId:BigInt(String(d.entity.id)),
+userId:me,
+revokeHistory:true
+})
+);
+
+addResult(title,"GROUP","KELUAR");
+
+}
+
+success++;
+
+successEl.textContent = success;
+
+log(`Keluar: ${title}`);
+
+}catch(err){
+
+failed++;
+
+failedEl.textContent = failed;
+
+addResult(title,"ERROR",String(err));
+
+log(`Gagal: ${title}`);
+
+}
+
+}
+
+log("Selesai");
+
+}catch(err){
+
+log("ERROR: "+err);
+
+}
+
+}
+
+document.getElementById("loginBtn")
+.addEventListener("click",login);
+
+document.getElementById("startBtn")
+.addEventListener("click",startLeave);
+
+document.getElementById("stopBtn")
+.addEventListener("click",()=>{
+stop = true;
+});
+
+document.getElementById("clearBtn")
+.addEventListener("click",()=>{
+
+localStorage.removeItem(STORAGE_KEY);
+
+log("Session dihapus");
+
+conn.textContent = "Belum";
+
+});
+
+if(getSession()){
+conn.textContent = "Session Ada";
+}
+
+</script>
+
+</body>
+</html>
